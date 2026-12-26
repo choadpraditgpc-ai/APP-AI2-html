@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saraban AI — แอปแยกข้อมูลเอกสารสแกนลงตารางและ Google Sheets</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .line-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spin-anim {
+      animation: spin 0.75s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[var(--card)] border-b border-[var(--border)]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-semibold tracking-tight truncate">Saraban AI</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">ระบบอ่านเอกสารสแกน แยก 8 คอลัมน์ + ลิงก์เอกสาร ลง Google Sheets</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="engineStatusBtn" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
+          <span id="engineDot" class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+          <span id="engineStatusLabel">โหมดออฟไลน์ / ตัวแยกข้อความไทย</span>
+        </button>
+
+        <a id="headerSheetLink" href="https://docs.google.com/spreadsheets/d/1INxyBWb2kHdiNxfNlCYDPwgG9tCWWdaCklrbxwyngKk/edit" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+          เปิด Google Sheet
+        </a>
+
+        <a id="headerDriveLink" href="https://drive.google.com/drive/folders/1OjUuetYq2zzdteFsuz_iBAlxpaAQCuqJ" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          โฟลเดอร์ Drive
+        </a>
+
+        <button type="button" id="openSettingsBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          ตั้งค่า AI / Sheet
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="border-t border-[var(--border)] bg-[var(--card)]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap">
+        <div class="flex items-center gap-1" role="tablist">
+          <button type="button" role="tab" id="tabScan" data-tab="scan" class="tab-btn relative px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--primary)] border-b-2 border-[var(--primary)] inline-flex items-center gap-2 cursor-pointer">
+            สแกนและตรวจสอบข้อมูล
+            <span id="queueBadge" class="px-1.5 py-0.5 rounded-full text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)]">0</span>
+          </button>
+          <button type="button" role="tab" id="tabArchive" data-tab="archive" class="tab-btn relative px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[var(--muted-foreground)] border-b-2 border-transparent hover:text-[var(--foreground)] inline-flex items-center gap-2 cursor-pointer">
+            ทะเบียนเอกสารที่บันทึก
+            <span id="archiveBadge" class="px-1.5 py-0.5 rounded-full text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)]">0</span>
+          </button>
+          <button type="button" role="tab" id="tabSync" data-tab="sync" class="tab-btn relative px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[var(--muted-foreground)] border-b-2 border-transparent hover:text-[var(--foreground)] inline-flex items-center gap-2 cursor-pointer">
+            เชื่อม Google Sheet & Drive อัตโนมัติ
+          </button>
+        </div>
+
+        <div class="hidden lg:flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+          <span>ปลายทาง:</span>
+          <a id="inlineSheetLink" href="https://docs.google.com/spreadsheets/d/1INxyBWb2kHdiNxfNlCYDPwgG9tCWWdaCklrbxwyngKk/edit" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline font-medium">
+            ทะเบียนเอกสารสแกน (Saraban AI Archive) ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-8 space-y-5">
+    <!-- TAB 1: SCAN & EXTRACT -->
+    <section id="panelScan" class="space-y-4">
+      <!-- Upload Zone -->
+      <div id="uploadCard" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5">
+        <div id="dropzone" role="button" tabindex="0" class="border-2 border-dashed border-[var(--border)] rounded-lg bg-[var(--content)] hover:border-[var(--primary)] transition p-5 sm:p-8 text-center cursor-pointer">
+          <div class="w-11 h-11 mx-auto mb-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[var(--primary)]">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <p class="text-sm sm:text-base font-semibold">ถ่ายภาพเอกสารด้วยกล้อง หรือเลือกไฟล์สแกน</p>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">ใช้งานได้ทั้งมือถือและคอมพิวเตอร์ · รองรับกล้องมือถือ, JPG, PNG, WEBP และ PDF หลายหน้า</p>
+          <div class="mt-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2">
+            <button type="button" id="cameraScanBtn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-md text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+              ถ่ายภาพด้วยกล้อง
+            </button>
+            <button type="button" id="pickFilesBtn" class="px-4 py-2.5 sm:py-2 rounded-md text-xs sm:text-sm font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              เลือกไฟล์ (ภาพ / PDF)
+            </button>
+            <button type="button" id="openPasteModalBtn" class="px-3.5 py-2.5 sm:py-2 rounded-md text-xs sm:text-sm font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              วางข้อความ OCR
+            </button>
+            <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+            <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple hidden />
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-[var(--muted-foreground)]">ทดลองการทำงานทันทีด้วยเอกสารราชการตัวอย่าง:</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="sampleLetterBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
+              ทดลอง: หนังสือราชการภายนอก (PNG)
+            </button>
+            <button type="button" id="sampleMemoBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
+              ทดลอง: บันทึกข้อความ 2 หน้า (PDF)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queue Strip -->
+      <div id="queueCard" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="queueSummary" class="text-xs sm:text-sm font-semibold">เอกสารในคิว 0 รายการ</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="addMoreBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              + เพิ่มไฟล์
+            </button>
+            <button type="button" id="saveAllBtn" class="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50 transition cursor-pointer">
+              บันทึกทั้งหมดลงทะเบียน
+            </button>
+          </div>
+        </div>
+        <div id="queueList" class="flex gap-2 overflow-x-auto pb-1"></div>
+      </div>
+
+      <!-- Split-Pane Workbench -->
+      <div id="workbench" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Left Pane: Preview -->
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-2">
+            <h2 id="previewTitle" class="text-sm font-semibold truncate max-w-[200px]">ตัวอย่างเอกสาร</h2>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" id="zoomOutBtn" class="px-2 py-1 rounded text-xs border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer" title="ย่อ">−</button>
+              <button type="button" id="zoomResetBtn" class="px-2 py-1 rounded text-xs border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer">100%</button>
+              <button type="button" id="zoomInBtn" class="px-2 py-1 rounded text-xs border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer" title="ขยาย">+</button>
+              <button type="button" id="toggleRawBtn" class="px-2.5 py-1 rounded text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] cursor-pointer">ข้อความดิบ</button>
+            </div>
+          </div>
+
+          <div id="viewerContainer" class="bg-[var(--sidebar)] h-[420px] lg:h-[640px] overflow-auto p-4 flex items-start justify-center">
+            <div id="viewerVisual" class="origin-top transition-transform w-full flex justify-center"></div>
+            <div id="viewerRaw" class="hidden w-full h-full bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap overflow-auto"></div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Editable 8 Columns + Document Link -->
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">ข้อมูลที่ AI แยกตามคอลัมน์ (แก้ไขได้ก่อนบันทึก)</h2>
+            <div class="flex items-center gap-2">
+              <a id="savedItemDriveLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--link)] border border-[var(--border)] hover:underline">
+                เปิดไฟล์เอกสาร ↗
+              </a>
+              <span id="itemStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">รอตรวจสอบ</span>
+            </div>
+          </div>
+
+          <div id="extractMetaBar" class="px-4 py-2 border-b border-[var(--border)] bg-[var(--secondary)]/60 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span id="extractEngineInfo">เครื่องมือ: -</span>
+            <div class="flex items-center gap-2">
+              <span id="extractConfInfo">ความมั่นใจ: -</span>
+              <button type="button" id="reExtractBtn" class="px-2 py-0.5 rounded text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+                วิเคราะห์ใหม่
+              </button>
+            </div>
+          </div>
+
+          <form id="extractForm" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5" autocomplete="off"></form>
+
+          <div class="px-4 py-3 border-t border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-2">
+            <button type="button" id="removeItemBtn" class="px-3 py-1.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              นำออกจากคิว
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="copyTsvBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+                คัดลอกแถววางใน Sheet
+              </button>
+              <button type="button" id="saveCurrentBtn" class="px-4 py-2 rounded-md text-xs sm:text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50 transition cursor-pointer">
+                บันทึกลงทะเบียน & Google Sheets
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Step Guide when Empty -->
+      <div id="emptyGuide" class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="w-7 h-7 rounded-full bg-[var(--secondary)] text-[var(--primary)] text-xs font-bold flex items-center justify-center mb-2">1</div>
+          <h3 class="text-sm font-semibold">ส่งไฟล์เอกสารสแกน</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">ลากวางรูปภาพ (JPG/PNG/WEBP) หรือไฟล์ PDF หลายหน้า หรือกดปุ่มทดลองเอกสารตัวอย่างเพื่อดูการทำงานทันที</p>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="w-7 h-7 rounded-full bg-[var(--secondary)] text-[var(--primary)] text-xs font-bold flex items-center justify-center mb-2">2</div>
+          <h3 class="text-sm font-semibold">AI แยกครบ 8 คอลัมน์ + ลิงก์ไฟล์</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">แยก หน่วยงาน, เลขที่หนังสือ, ลงวันที่, เรื่อง, อ้างถึง, สิ่งที่แนบมาด้วย, เนื้อหาบทความ, อื่นๆ และแนบลิงก์เอกสารไว้คอลัมน์สุดท้าย</p>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="w-7 h-7 rounded-full bg-[var(--secondary)] text-[var(--primary)] text-xs font-bold flex items-center justify-center mb-2">3</div>
+          <h3 class="text-sm font-semibold">บันทึกลง Google Sheets & ส่งออก Excel</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">เก็บทะเบียนเอกสารค้นหาได้ทันที ส่งออกเป็น Excel (.xls) หรือ CSV (UTF-8) และเชื่อมต่อบันทึกลง Google Sheets/Drive อัตโนมัติ</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ARCHIVE TABLE -->
+    <section id="panelArchive" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="p-4 border-b border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <div class="relative flex-1 min-w-[200px] max-w-sm">
+              <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="archiveSearch" placeholder="ค้นหา หน่วยงาน, เลขที่หนังสือ, เรื่อง, เนื้อหา..." class="w-full pl-9 pr-3 py-1.5 rounded-md text-xs sm:text-sm bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <select id="archiveStatusFilter" aria-label="กรองตามสถานะการดำเนินงาน" class="px-3 py-1.5 rounded-md text-xs sm:text-sm bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]">
+              <option value="">ทุกสถานะการดำเนินงาน</option>
+              <option value="รับเรื่องแล้ว">รับเรื่องแล้ว</option>
+              <option value="อยู่ระหว่างดำเนินการสำรวจ">อยู่ระหว่างดำเนินการสำรวจ</option>
+              <option value="อยู่ระหว่างจัดทำประมาณการ">อยู่ระหว่างจัดทำประมาณการ</option>
+              <option value="รอทางเขตฯ อนุมัติงบ">รอทางเขตฯ อนุมัติงบ</option>
+              <option value="ส่งแฟ้มงาน ผกส. แล้ว">ส่งแฟ้มงาน ผกส. แล้ว</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="copyAllTsvBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              คัดลอกทั้งหมดวางใน Sheet
+            </button>
+            <button type="button" id="exportCsvBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+              ส่งออก CSV
+            </button>
+            <button type="button" id="exportExcelBtn" class="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              ส่งออก Excel (.xls)
+            </button>
+          </div>
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead id="archiveThead" class="bg-[var(--secondary)] border-b border-[var(--border)]"></thead>
+            <tbody id="archiveTbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+
+        <div id="archiveMobileCards" class="md:hidden p-3 space-y-3"></div>
+
+        <div id="archiveEmpty" class="hidden py-12 px-4 text-center text-xs sm:text-sm text-[var(--muted-foreground)]">
+          ไม่พบรายการเอกสารที่ตรงกับคำค้นหา
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GOOGLE SHEETS & DRIVE SYNC GUIDE -->
+    <section id="panelSync" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">เชื่อมต่อบันทึกตรงเข้า Google Sheets + Google Drive จากหน้านี้</h2>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
+              ไฟล์ Google Sheet และโฟลเดอร์ Google Drive ของคุณถูกสร้างเตรียมไว้เรียบร้อยแล้ว หากต้องการให้กดบันทึกจากหน้า Artifact นี้แล้วไฟล์อัปโหลดขึ้น Drive + เพิ่มแถวลง Sheet อัตโนมัติ ให้วางโค้ด Google Apps Script ด้านล่างในไฟล์ Sheet เพียงครั้งเดียวครับ
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a id="syncSheetBtn" href="https://docs.google.com/spreadsheets/d/1INxyBWb2kHdiNxfNlCYDPwgG9tCWWdaCklrbxwyngKk/edit" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+              เปิด Google Sheet ของคุณ ↗
+            </a>
+            <a id="syncDriveBtn" href="https://drive.google.com/drive/folders/1OjUuetYq2zzdteFsuz_iBAlxpaAQCuqJ" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)]">
+              เปิดโฟลเดอร์ Google Drive ↗
+            </a>
+          </div>
+        </div>
+
+        <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-[var(--foreground)] bg-[var(--content)] border border-[var(--border)] rounded-lg p-4">
+          <li>เปิด Google Sheet ของคุณ แล้วไปที่เมนู <strong>ส่วนขยาย (Extensions) → Apps Script</strong></li>
+          <li>คัดลอกโค้ดด้านล่างไปวางแทนที่โค้ดเดิม แล้วกด <strong>บันทึก</strong></li>
+          <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้ใหม่ (New deployment) → เว็บแอป (Web app)</strong> เลือกสิทธิ์การเข้าถึงเป็น <strong>ทุกคน (Anyone)</strong> แล้วคัดลอก Web App URL</li>
+          <li>นำ Web App URL มาวางในหน้า <strong>ตั้งค่า AI / Sheet</strong> ของแอปนี้ (ช่อง Google Apps Script Webhook URL) จากนั้นทุกครั้งที่กดบันทึก ไฟล์จะถูกเก็บใน Google Drive และใส่ลิงก์ในคอลัมน์สุดท้ายของ Sheet ทันที</li>
+        </ol>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">Code.gs (ตั้งค่า Spreadsheet ID และ Drive Folder ID ของคุณไว้ให้แล้ว)</span>
+            <button type="button" id="copyGasBtn" class="px-3 py-1 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
+              คัดลอกโค้ด Apps Script
+            </button>
+          </div>
+          <pre id="gasCodeBlock" class="p-4 rounded-lg bg-[var(--sidebar)] border border-[var(--border)] text-xs font-mono overflow-x-auto leading-relaxed"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav aria-label="เมนูมือถือ" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--card)] border-t border-[var(--border)] grid grid-cols-4 gap-1 px-2 py-1.5 shadow-lg">
+    <button type="button" id="mNavScan" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--primary)] bg-[var(--secondary)] cursor-pointer">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+      </svg>
+      <span>สแกน</span>
+    </button>
+    <button type="button" id="mNavCamera" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--primary)] cursor-pointer">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+      <span>ถ่ายรูป</span>
+    </button>
+    <button type="button" id="mNavArchive" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] cursor-pointer">
+      <span class="relative inline-flex">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <line x1="3" y1="9" x2="21" y2="9"></line>
+          <line x1="9" y1="21" x2="9" y2="9"></line>
+        </svg>
+        <span id="mArchiveBadge" class="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs leading-4 text-center font-bold">0</span>
+      </span>
+      <span>ทะเบียน</span>
+    </button>
+    <button type="button" id="mNavSettings" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] cursor-pointer">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>ตั้งค่า</span>
+    </button>
+  </nav>
+
+  <!-- Backdrop -->
+  <div id="backdrop" class="hidden fixed inset-0 z-40 bg-black/50"></div>
+
+  <!-- Settings Slide-over Drawer -->
+  <aside id="settingsDrawer" aria-hidden="true" class="hidden fixed top-0 right-0 z-50 w-full max-w-lg h-full bg-[var(--card)] border-l border-[var(--border)] flex flex-col">
+    <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
+      <h2 class="text-base font-semibold">ตั้งค่า AI, Google Sheets และคอลัมน์</h2>
+      <button type="button" id="closeSettingsBtn" class="w-8 h-8 rounded-md hover:bg-[var(--secondary)] flex items-center justify-center text-lg cursor-pointer" aria-label="ปิด">&times;</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- AI Engine -->
+      <div class="space-y-3 pb-4 border-b border-[var(--border)]">
+        <h3 class="text-sm font-semibold text-[var(--primary)]">1. บริการ AI อ่านเอกสารสแกน (OCR + แยกคอลัมน์)</h3>
+        <p class="text-xs text-[var(--muted-foreground)]">ใส่ Gemini API Key เพื่อให้ AI อ่านรูปภาพและไฟล์ PDF หลายหน้าได้โดยตรงและแม่นยำสูงสุด (คีย์เก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น)</p>
+        <div class="space-y-1">
+          <label for="cfgGeminiKey" class="block text-xs font-medium">Gemini API Key</label>
+          <input type="password" id="cfgGeminiKey" placeholder="AIza..." autocomplete="off" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+        <div class="space-y-1">
+          <label for="cfgGeminiModel" class="block text-xs font-medium">รุ่นโมเดล Gemini</label>
+          <select id="cfgGeminiModel" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (เร็วและแม่นยำ — แนะนำ)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (ความละเอียดสูงสุด)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Google Sheet & Drive -->
+      <div class="space-y-3 pb-4 border-b border-[var(--border)]">
+        <h3 class="text-sm font-semibold text-[var(--primary)]">2. เชื่อมต่อ Google Sheets & Google Drive</h3>
+        <div class="space-y-1">
+          <label for="cfgSheetId" class="block text-xs font-medium">Google Sheet URL หรือ Spreadsheet ID</label>
+          <input type="text" id="cfgSheetId" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="cfgSheetTab" class="block text-xs font-medium">ชื่อแท็บชีต</label>
+            <input type="text" id="cfgSheetTab" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+          <div class="space-y-1">
+            <label for="cfgDriveFolderId" class="block text-xs font-medium">Google Drive Folder ID</label>
+            <input type="text" id="cfgDriveFolderId" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label for="cfgWebhookUrl" class="block text-xs font-medium">Google Apps Script Web App URL (สำหรับซิงก์อัตโนมัติ)</label>
+          <input type="url" id="cfgWebhookUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]" />
+        </div>
+      </div>
+
+      <!-- Columns -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-[var(--primary)]">3. คอลัมน์ที่กำหนด</h3>
+          <button type="button" id="resetColsBtn" class="text-xs text-[var(--link)] hover:underline cursor-pointer">คืนค่า 8 คอลัมน์มาตรฐาน</button>
+        </div>
+        <div id="colEditorList" class="space-y-2"></div>
+        <button type="button" id="addColBtn" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">
+          + เพิ่มคอลัมน์
+        </button>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--content)] flex items-center justify-end gap-2">
+      <button type="button" id="cancelSettingsBtn" class="px-3.5 py-2 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] cursor-pointer">ยกเลิก</button>
+      <button type="button" id="saveSettingsBtn" class="px-4 py-2 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">บันทึกการตั้งค่า</button>
+    </div>
+  </aside>
+
+  <!-- Paste OCR Text Modal -->
+  <div id="pasteModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+    <div class="pointer-events-auto w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden shadow-xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-semibold">วางข้อความจากเอกสารสแกนเพื่อแยก 8 คอลัมน์อัตโนมัติ</h2>
+        <button type="button" id="closePasteBtn" class="w-8 h-8 rounded-md hover:bg-[var(--secondary)] flex items-center justify-center text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 overflow-y-auto">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="pasteFileName" class="block text-xs font-medium">ชื่อไฟล์หรือชื่อเอกสาร</label>
+            <input type="text" id="pasteFileName" placeholder="เช่น หนังสือรับ_ดศ0201_458.pdf" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+          <div class="space-y-1">
+            <label for="pasteDocLink" class="block text-xs font-medium">ลิงก์เอกสาร (ถ้ามี)</label>
+            <input type="url" id="pasteDocLink" placeholder="https://drive.google.com/file/d/..." class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label for="pasteRawText" class="block text-xs font-medium">วางข้อความทั้งหมดจากเอกสาร</label>
+          <textarea id="pasteRawText" rows="10" placeholder="วางข้อความหนังสือราชการหรือบันทึกข้อความที่นี่..." class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)] leading-relaxed"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--content)] flex justify-end gap-2">
+        <button type="button" id="cancelPasteBtn" class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] cursor-pointer">ยกเลิก</button>
+        <button type="button" id="runPasteParseBtn" class="px-4 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">แยกคอลัมน์ทันที</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Record Detail Modal -->
+  <div id="detailModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+    <div class="pointer-events-auto w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden shadow-xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-3">
+        <h2 id="detailTitle" class="text-sm sm:text-base font-semibold truncate">รายละเอียดเอกสาร</h2>
+        <button type="button" id="closeDetailBtn" class="w-8 h-8 rounded-md hover:bg-[var(--secondary)] flex items-center justify-center text-lg cursor-pointer">&times;</button>
+      </div>
+      <div id="detailBody" class="p-5 overflow-y-auto space-y-3"></div>
+      <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2">
+        <button type="button" id="deleteRecordBtn" class="px-3 py-1.5 rounded-md text-xs font-medium text-[var(--error)] hover:bg-[var(--secondary)] cursor-pointer">ลบรายการนี้จากเครื่อง</button>
+        <button type="button" id="copySingleTsvBtn" class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">คัดลอกแถววางใน Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container (Top-Right) -->
+  <div id="toastContainer" class="fixed top-16 right-4 z-50 space-y-2 max-w-sm" aria-live="polite"></div>
+
+  <script>
+    // --- Default Schema & Seed Data (Synced with your real Google Sheet & Drive) ---
+    const DEFAULT_COLUMNS = [
+      { key: 'agency', label: 'หน่วยงาน', multiline: false },
+      { key: 'doc_number', label: 'เลขที่หนังสือ', multiline: false },
+      { key: 'doc_date', label: 'ลงวันที่', multiline: false },
+      { key: 'subject', label: 'เรื่อง', multiline: false },
+      { key: 'reference', label: 'อ้างถึง', multiline: true },
+      { key: 'attachments', label: 'สิ่งที่แนบมาด้วย', multiline: true },
+      { key: 'body', label: 'เนื้อหาบทความ', multiline: true },
+      { key: 'others', label: 'อื่นๆ', multiline: true },
+    ];
+
+    const DEFAULT_CONFIG = {
+      spreadsheetId: '1INxyBWb2kHdiNxfNlCYDPwgG9tCWWdaCklrbxwyngKk',
+      sheetTab: 'ทะเบียนเอกสาร',
+      driveFolderId: '1OjUuetYq2zzdteFsuz_iBAlxpaAQCuqJ',
+      geminiApiKey: '',
+      geminiModel: 'gemini-2.5-flash',
+      webhookUrl: '',
+      columns: DEFAULT_COLUMNS,
+    };
+
+    const SEED_RECORDS = [
+      {
+        id: 'seed_1',
+        'หน่วยงาน': 'สำนักงานปลัดกระทรวงดิจิทัลเพื่อเศรษฐกิจและสังคม',
+        'เลขที่หนังสือ': 'ดศ 0201/ว 458',
+        'ลงวันที่': '26 ธันวาคม 2569',
+        'เรื่อง': 'ขอความอนุเคราะห์ส่งข้อมูลแผนการปรับปรุงระบบสารบรรณอิเล็กทรอนิกส์',
+        'อ้างถึง': 'หนังสือสำนักงานปลัดกระทรวงฯ ที่ ดศ 0201/ว 312 ลงวันที่ 10 พฤศจิกายน 2569',
+        'สิ่งที่แนบมาด้วย': '1. แบบสำรวจความพร้อมระบบเอกสารอิเล็กทรอนิกส์ จำนวน 1 ชุด\n2. คู่มือแนวทางการจัดเก็บเอกสารสแกนมาตรฐาน ประจำปี 2570 จำนวน 1 ฉบับ',
+        'เนื้อหาบทความ': 'ตามหนังสือที่อ้างถึง สำนักงานปลัดกระทรวงฯ ได้แจ้งแนวทางการยกระดับการรับ-ส่งหนังสือราชการด้วยเทคโนโลยีปัญญาประดิษฐ์ (AI) เพื่อลดระยะเวลาการลงทะเบียนเอกสารและเพิ่มความถูกต้องของฐานข้อมูลกลาง\nในการนี้ ขอความอนุเคราะห์จัดส่งข้อมูลแผนการปรับปรุงระบบสารบรรณอิเล็กทรอนิกส์และแบบสำรวจความพร้อม กลับมายังศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร ภายในวันที่ 15 มกราคม 2570',
+        'อื่นๆ': 'ชั้นความเร็ว: ด่วนมาก\nเรียน: ผู้อำนวยการกองและหัวหน้าหน่วยงานในสังกัดทุกแห่ง\nผู้ลงนาม: นายสมชาย วัฒนากุล (รองปลัดกระทรวง)\nโทร. 0 2141 6789 | อีเมล saraban@mdes.go.th',
+        'ชื่อไฟล์ต้นฉบับ': 'ตัวอย่าง_หนังสือราชการภายนอก.png',
+        'วันเวลาบันทึก': '27/12/2569 03:11:55',
+        'ลิงก์เอกสาร': 'https://drive.google.com/file/d/1DGe-iZI89P9eX4mi56GK1TH83G-e_74Y/view',
+        'สถานะการดำเนินงาน': 'รับเรื่องแล้ว',
+      },
+      {
+        id: 'seed_2',
+        'หน่วยงาน': 'กลุ่มงานพัฒนาระบบดิจิทัล กองยุทธศาสตร์และแผนงาน',
+        'เลขที่หนังสือ': 'กษ 0305/128',
+        'ลงวันที่': '18 ธันวาคม 2569',
+        'เรื่อง': 'ขออนุมัติโครงการจัดทำคลังเอกสารสแกนอัจฉริยะประจำปีงบประมาณ 2570',
+        'อ้างถึง': 'มติที่ประชุมคณะกรรมการพัฒนาระบบสารสนเทศ ครั้งที่ 4/2569 เมื่อวันที่ 2 ธันวาคม 2569',
+        'สิ่งที่แนบมาด้วย': 'ร่างขอบเขตของงาน (TOR) โครงการคลังเอกสารอัจฉริยะ จำนวน 1 เล่ม',
+        'เนื้อหาบทความ': '1. เรื่องเดิม ตามมติที่ประชุมคณะกรรมการพัฒนาระบบสารสนเทศ เห็นชอบให้ศึกษาระบบแยกประเภทเอกสารสแกนด้วย AI\n2. ข้อเท็จจริง ปัจจุบันเจ้าหน้าที่สารบรรณต้องพิมพ์ข้อมูลจากเอกสารสแกนทั้งรูปภาพและ PDF หลายหน้าด้วยตนเอง เฉลี่ยฉบับละ 6-8 นาที\n3. ข้อเสนอเพื่อพิจารณา เห็นควรอนุมัติดำเนินโครงการจัดทำคลังเอกสารสแกนอัจฉริยะ เชื่อมโยง Google Sheets และส่งออก Excel ระหว่างเดือนมกราคม - มีนาคม 2570',
+        'อื่นๆ': 'ประเภท: บันทึกข้อความ | โทร. 0 2281 4455\nเรียน: อธิบดีกรมส่งเสริมการเกษตร\nผู้ลงนาม: นางสาวสุภาพร เจริญสุข (ผู้อำนวยการกลุ่มงานพัฒนาระบบดิจิทัล)',
+        'ชื่อไฟล์ต้นฉบับ': 'ตัวอย่าง_บันทึกข้อความ_2หน้า.pdf',
+        'วันเวลาบันทึก': '27/12/2569 03:18:37',
+        'ลิงก์เอกสาร': 'https://drive.google.com/file/d/1xiX9cXqoIeXXj4PvFjopvMUqEZNKl7-L/view',
+        'สถานะการดำเนินงาน': 'รับเรื่องแล้ว',
+      },
+    ];
+
+    const STATUS_OPTIONS = [
+      'รับเรื่องแล้ว',
+      'อยู่ระหว่างดำเนินการสำรวจ',
+      'อยู่ระหว่างจัดทำประมาณการ',
+      'รอทางเขตฯ อนุมัติงบ',
+      'ส่งแฟ้มงาน ผกส. แล้ว',
+    ];
+    const DEFAULT_STATUS = STATUS_OPTIONS[0];
+    const HIDDEN_ARCHIVE_COLUMNS = new Set(['อ้างถึง', 'สิ่งที่แนบมาด้วย']);
+
+    const SAMPLES = {
+      letter: {
+        fileName: 'ตัวอย่าง_หนังสือราชการภายนอก.png',
+        mimeType: 'image/png',
+        documentLink: 'https://drive.google.com/file/d/1DGe-iZI89P9eX4mi56GK1TH83G-e_74Y/view',
+        rawText: `ด่วนมาก
+ที่ ดศ 0201/ว 458   สำนักงานปลัดกระทรวงดิจิทัลเพื่อเศรษฐกิจและสังคม
+ถนนแจ้งวัฒนะ แขวงทุ่งสองห้อง เขตหลักสี่ กทม. 10210
+26 ธันวาคม 2569
+เรื่อง ขอความอนุเคราะห์ส่งข้อมูลแผนการปรับปรุงระบบสารบรรณอิเล็กทรอนิกส์
+เรียน ผู้อำนวยการกองและหัวหน้าหน่วยงานในสังกัดทุกแห่ง
+อ้างถึง หนังสือสำนักงานปลัดกระทรวงฯ ที่ ดศ 0201/ว 312 ลงวันที่ 10 พฤศจิกายน 2569
+สิ่งที่ส่งมาด้วย 1. แบบสำรวจความพร้อมระบบเอกสารอิเล็กทรอนิกส์ จำนวน 1 ชุด
+2. คู่มือแนวทางการจัดเก็บเอกสารสแกนมาตรฐาน ประจำปี 2570 จำนวน 1 ฉบับ
+ตามหนังสือที่อ้างถึง สำนักงานปลัดกระทรวงฯ ได้แจ้งแนวทางการยกระดับการรับ-ส่งหนังสือราชการด้วยเทคโนโลยีปัญญาประดิษฐ์ (AI) เพื่อลดระยะเวลาการลงทะเบียนเอกสารและเพิ่มความถูกต้องของฐานข้อมูลกลาง ให้ทุกหน่วยงานเตรียมความพร้อมภายในไตรมาสที่ 1 ปีงบประมาณ 2570 นั้น
+ในการนี้ ขอความอนุเคราะห์หน่วยงานของท่านจัดส่งข้อมูลแผนการปรับปรุงระบบสารบรรณอิเล็กทรอนิกส์และแบบสำรวจความพร้อมตามสิ่งที่ส่งมาด้วย 1 กลับมายังศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร ภายในวันที่ 15 มกราคม 2570 เพื่อรวบรวมจัดทำแผนบูรณาการระดับกระทรวงต่อไป
+จึงเรียนมาเพื่อโปรดพิจารณาและดำเนินการต่อไปด้วย จักขอบคุณยิ่ง
+ขอแสดงความนับถือ
+(นายสมชาย วัฒนากุล)
+รองปลัดกระทรวง ปฏิบัติราชการแทน ปลัดกระทรวงดิจิทัลเพื่อเศรษฐกิจและสังคม
+โทร. 0 2141 6789 โทรสาร 0 2143 8000 อีเมล saraban@mdes.go.th`,
+      },
+      memo: {
+        fileName: 'ตัวอย่าง_บันทึกข้อความ_2หน้า.pdf',
+        mimeType: 'application/pdf',
+        documentLink: 'https://drive.google.com/file/d/1xiX9cXqoIeXXj4PvFjopvMUqEZNKl7-L/view',
+        rawText: `บันทึกข้อความ
+ส่วนราชการ กลุ่มงานพัฒนาระบบดิจิทัล กองยุทธศาสตร์และแผนงาน โทร. 0 2281 4455
+ที่ กษ 0305/128 วันที่ 18 ธันวาคม 2569
+เรื่อง ขออนุมัติโครงการจัดทำคลังเอกสารสแกนอัจฉริยะประจำปีงบประมาณ 2570
+เรียน อธิบดีกรมส่งเสริมการเกษตร
+อ้างถึง มติที่ประชุมคณะกรรมการพัฒนาระบบสารสนเทศ ครั้งที่ 4/2569 เมื่อวันที่ 2 ธันวาคม 2569
+สิ่งที่แนบมาด้วย ร่างขอบเขตของงาน (TOR) โครงการคลังเอกสารอัจฉริยะ จำนวน 1 เล่ม
+1. เรื่องเดิม ตามมติที่ประชุมคณะกรรมการพัฒนาระบบสารสนเทศ ครั้งที่ 4/2569 เห็นชอบให้กลุ่มงานพัฒนาระบบดิจิทัล ดำเนินการศึกษาระบบแยกประเภทเอกสารสแกนด้วย AI เพื่อลดภาระงานบันทึกข้อมูลลงทะเบียนหนังสือราชการที่มีปริมาณมากกว่า 12,000 ฉบับต่อปี
+2. ข้อเท็จจริง ปัจจุบันเจ้าหน้าที่สารบรรณต้องเปิดอ่านไฟล์เอกสารสแกนทั้งรูปภาพและ PDF หลายหน้า แล้วพิมพ์ข้อมูลลงในตารางด้วยตนเอง ใช้เวลาเฉลี่ยฉบับละ 6 ถึง 8 นาที
+--- หน้า 2 ---
+3. ข้อเสนอเพื่อพิจารณา เห็นควรอนุมัติดำเนินโครงการจัดทำคลังเอกสารสแกนอัจฉริยะ โดยเชื่อมโยงข้อมูลเข้ากับ Google Sheets และรองรับการส่งออกไฟล์ Excel สำหรับรายงานผู้บริหาร ระยะเวลาดำเนินการเดือนมกราคม ถึง มีนาคม 2570
+จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ
+(นางสาวสุภาพร เจริญสุข)
+ผู้อำนวยการกลุ่มงานพัฒนาระบบดิจิทัล`,
+      },
+    };
+
+    const STORAGE_KEYS = {
+      config: 'saraban_ai_artifact_config_v1',
+      records: 'saraban_ai_artifact_records_v1',
+    };
+
+    const state = {
+      config: loadConfig(),
+      records: loadRecords(),
+      queue: [],
+      selectedId: null,
+      zoom: 1,
+      showRaw: false,
+      editingCols: [],
+      detailRecordId: null,
+    };
+
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.config);
+        if (!raw) return structuredClone(DEFAULT_CONFIG);
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_CONFIG,
+          ...parsed,
+          columns: Array.isArray(parsed.columns) && parsed.columns.length > 0 ? parsed.columns : DEFAULT_COLUMNS,
+        };
+      } catch {
+        return structuredClone(DEFAULT_CONFIG);
+      }
+    }
+
+    function persistConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(state.config));
+      } catch {}
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.records);
+        if (!raw) return structuredClone(SEED_RECORDS);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : structuredClone(SEED_RECORDS);
+      } catch {
+        return structuredClone(SEED_RECORDS);
+      }
+    }
+
+    function persistRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(state.records));
+      } catch {}
+    }
+
+    // --- Utilities ---
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function extractSpreadsheetId(input) {
+      const m = String(input || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      return m ? m[1] : String(input || '').trim();
+    }
+
+    function extractDriveFolderId(input) {
+      const s = String(input || '').trim();
+      const m1 = s.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      return m2 ? m2[1] : s;
+    }
+
+    function formatThaiNow() {
+      try {
+        return new Intl.DateTimeFormat('th-TH', {
+          timeZone: 'Asia/Bangkok',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        }).format(new Date());
+      } catch {
+        return new Date().toLocaleString('th-TH');
+      }
+    }
+
+    function showToast(msg, kind = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const borderMap = {
+        success: 'border-[var(--success)]',
+        error: 'border-[var(--error)]',
+        warning: 'border-[var(--warning)]',
+        info: 'border-[var(--primary)]',
+      };
+      el.className = `px-3.5 py-2.5 rounded-lg text-xs sm:text-sm bg-[var(--card)] text-[var(--foreground)] border-l-4 ${borderMap[kind] || borderMap.info} border border-[var(--border)] shadow-lg`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3600);
+    }
+
+    function getAllHeaders() {
+      return [...state.config.columns.map((c) => c.label), 'ชื่อไฟล์ต้นฉบับ', 'วันเวลาบันทึก', 'ลิงก์เอกสาร', 'สถานะการดำเนินงาน'];
+    }
+
+    function getVisibleArchiveHeaders() {
+      const headers = getAllHeaders().filter((h) => !HIDDEN_ARCHIVE_COLUMNS.has(h));
+      if (!headers.includes('สถานะการดำเนินงาน')) headers.push('สถานะการดำเนินงาน');
+      return headers;
+    }
+
+    function buildStatusDropdownHtml(currentStatus, recId) {
+      const val = STATUS_OPTIONS.includes(currentStatus) ? currentStatus : DEFAULT_STATUS;
+      return `<select data-status-rid="${esc(recId)}" aria-label="สถานะการดำเนินงาน" class="arc-status-select px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] cursor-pointer max-w-[220px]">
+        ${STATUS_OPTIONS.map((opt) => `<option value="${esc(opt)}" ${opt === val ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+      </select>`;
+    }
+
+    // --- Smart Thai Official Letter Parser (Offline / Instant) ---
+    function parseThaiOfficialText(rawText, columns) {
+      const months = 'มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\\.ค\\.|ก\\.พ\\.|มี\\.ค\\.|เม\\.ย\\.|พ\\.ค\\.|มิ\\.ย\\.|ก\\.ค\\.|ส\\.ค\\.|ก\\.ย\\.|ต\\.ค\\.|พ\\.ย\\.|ธ\\.ค\\.';
+      const lines = (rawText || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\u0E4D\u0E32/g, '\u0E33')
+        .split('\n')
+        .map((l) => l.replace(/\u200B/g, '').replace(/[ \t]+/g, ' ').trim())
+        .filter(Boolean);
+
+      let agency = '', docNumber = '', docDate = '', subject = '', reference = '', attachments = '';
+      const bodyLines = [], otherItems = [];
+      const consumed = new Set();
+
+      const isMemo = lines.some((l) => /^บันทึกข้อความ$/.test(l));
+      lines.forEach((l, i) => {
+        if (/^(ด่วนที่สุด|ด่วนมาก|ด่วน|ลับที่สุด|ลับมาก|ลับ)$/.test(l)) {
+          otherItems.push(`ชั้นความเร็ว/ความลับ: ${l}`);
+          consumed.add(i);
+        } else if (/^บันทึกข้อความ$/.test(l)) {
+          otherItems.push('ประเภท: บันทึกข้อความ');
+          consumed.add(i);
+        }
+      });
+
+      for (let i = 0; i < Math.min(lines.length, 10); i++) {
+        if (consumed.has(i)) continue;
+        const m = lines[i].match(/^(?:ส่วนราชการ|หน่วยงาน)\s*[:：]?\s*(.+)$/);
+        if (m) {
+          agency = m[1].replace(/\s*โทร\.?.*$/, '').trim();
+          const tel = lines[i].match(/(โทร\.?\s*[0-9๐-๙\-\s,ต่อ]+)$/);
+          if (tel) otherItems.push(tel[1].trim());
+          consumed.add(i);
+          break;
+        }
+      }
+
+      for (let i = 0; i < Math.min(lines.length, 12); i++) {
+        if (consumed.has(i)) continue;
+        const line = lines[i];
+        if (/^(?:เลขที[่้]?หนังสือ|เลขที[่้]?|ที[่้]?)\s*[:：]?\s*/.test(line) && !/^ที[่้]?\s*(?:อยู่|ตั้ง|ปรึกษา)/.test(line)) {
+          const dateInline = line.match(/วันที[่้]?\s*[:：]?\s*(.+)$/);
+          if (dateInline && !docDate) docDate = dateInline[1].trim();
+          const beforeDate = dateInline ? line.slice(0, dateInline.index).trim() : line;
+          const numOnly = beforeDate.replace(/^(?:เลขที[่้]?หนังสือ|เลขที[่้]?|ที[่้]?)\s*[:：]?\s*/, '').trim();
+          const splitOrg = numOnly.match(/^([ก-ฮ]{1,4}\s*[0-9๐-๙.]+\s*\/\s*(?:ว\.?\s*)?[0-9๐-๙a-zA-Z.\-]+)\s+((?:สำนักงาน|กระทรวง|กรม|กอง|ฝ่าย|ศูนย์|สถาบัน|มหาวิทยาลัย|โรงเรียน|โรงพยาบาล|องค์การ|เทศบาล|จังหวัด|อำเภอ|บริษัท).+)$/);
+          if (splitOrg) {
+            docNumber = splitOrg[1].trim();
+            if (!agency) agency = splitOrg[2].trim();
+          } else {
+            docNumber = numOnly;
+          }
+          consumed.add(i);
+          break;
+        }
+      }
+
+      if (!agency) {
+        for (let i = 0; i < Math.min(lines.length, 10); i++) {
+          if (consumed.has(i)) continue;
+          if (/(กระทรวง|กรม|สำนักงาน|กอง|สำนัก|ศูนย์|สถาบัน|มหาวิทยาลัย|โรงเรียน|โรงพยาบาล|องค์การ|เทศบาล|บริษัท)/.test(lines[i]) && !/^(เรื่อง|เรียน|อ้างถึง|สิ่งที่|วันที่)/.test(lines[i])) {
+            agency = lines[i];
+            consumed.add(i);
+            break;
+          }
+        }
+      }
+
+      for (let i = 0; i < Math.min(lines.length, 10); i++) {
+        if (consumed.has(i)) continue;
+        if (/^(ถนน|ตำบล|แขวง|อำเภอ|เขต|จังหวัด|กรุงเทพ)/.test(lines[i])) {
+          otherItems.push(`ที่อยู่หน่วยงาน: ${lines[i]}`);
+          consumed.add(i);
+          break;
+        }
+      }
+
+      if (!docDate) {
+        const dRe = new RegExp(`(?:ลงวันที[่้]?|วันที[่้]?)?\\s*[:：]?\\s*([0-9๐-๙]{1,2}\\s*(?:${months})\\s*(?:พ\\.ศ\\.\\s*)?[0-9๐-๙]{2,4})`);
+        for (let i = 0; i < Math.min(lines.length, 15); i++) {
+          if (consumed.has(i)) continue;
+          const m = lines[i].match(dRe);
+          if (m && lines[i].length < 48) {
+            docDate = m[1].trim();
+            consumed.add(i);
+            break;
+          }
+        }
+      }
+
+      const secMap = [
+        { name: 'subject', re: /^เรื[่้]?อง\s*[:：]?\s*(.*)$/ },
+        { name: 'recipient', re: /^เรียน\s*[:：]?\s*(.*)$/ },
+        { name: 'reference', re: /^อ้างถึง\s*[:：]?\s*(.*)$/ },
+        { name: 'attachments', re: /^(?:สิ[่้]?งที[่้]?แนบมาด้วย|สิ[่้]?งที[่้]?ส่งมาด้วย|เอกสารแนบ)\s*[:：]?\s*(.*)$/ },
+      ];
+      const buf = { subject: [], recipient: [], reference: [], attachments: [] };
+      let cur = null, bodyStart = -1;
+
+      for (let i = 0; i < lines.length; i++) {
+        if (consumed.has(i)) continue;
+        const line = lines[i];
+        let matched = null;
+        for (const s of secMap) {
+          const m = line.match(s.re);
+          if (m) { matched = { name: s.name, text: m[1].trim() }; break; }
+        }
+        if (matched) {
+          cur = matched.name;
+          if (matched.text) buf[cur].push(matched.text);
+          consumed.add(i);
+          continue;
+        }
+        if (cur) {
+          const bodyLead = /^(ตามหนังสือ|ตามที|ตามมติ|ด้วย|เนื่องด้วย|ในการนี|ขอให้|จึงเรียนมาเพื่อ|ขอแสดงความนับถือ|1\.\s*เรื่องเดิม)/.test(line);
+          const listCont = /^[0-9๐-๙]+[.)]\s*/.test(line) || /^[-•]\s*/.test(line);
+          if (cur === 'subject' && !bodyLead && buf.subject.length < 3 && line.length < 95) {
+            buf.subject.push(line); consumed.add(i); continue;
+          }
+          if ((cur === 'reference' || cur === 'attachments') && listCont && !bodyLead) {
+            buf[cur].push(line); consumed.add(i); continue;
+          }
+          cur = null;
+          bodyStart = i;
+          break;
+        }
+      }
+
+      subject = buf.subject.join(' ').trim();
+      reference = buf.reference.join('\n').trim();
+      attachments = buf.attachments.join('\n').trim();
+      if (buf.recipient.length) otherItems.push(`เรียน: ${buf.recipient.join(' ')}`);
+
+      let inFooter = false, seenClosing = false;
+      const footer = [];
+      for (let i = bodyStart >= 0 ? bodyStart : 0; i < lines.length; i++) {
+        if (consumed.has(i)) continue;
+        const line = lines[i];
+        if (/^(ขอแสดงความนับถือ|ลงชื่อ|\(ลงชื่อ\))/.test(line)) { inFooter = true; continue; }
+        if (seenClosing && /^\((?:นาย|นาง|นางสาว|ว่าที่|ดร\.|ผศ\.|รศ\.|ศ\.)/.test(line)) inFooter = true;
+        if (/^(โทร\.?|โทรศัพท์|โทรสาร|อีเมล|E-mail)/i.test(line)) { footer.push(line); continue; }
+        if (/^จึงเรียนมาเพื่อ/.test(line)) { seenClosing = true; bodyLines.push(line); continue; }
+        if (inFooter) footer.push(line); else bodyLines.push(line);
+      }
+      if (footer.length) otherItems.push(footer.join(' | '));
+
+      const base = {
+        agency, doc_number: docNumber, doc_date: docDate, subject,
+        reference, attachments, body: bodyLines.join('\n').trim() || rawText.trim(), others: otherItems.join('\n').trim(),
+      };
+      const fields = {};
+      columns.forEach((c) => { fields[c.key] = base[c.key] || ''; });
+      let score = 0.45;
+      if (agency) score += 0.12;
+      if (docNumber) score += 0.12;
+      if (docDate) score += 0.1;
+      if (subject) score += 0.12;
+      if (base.body.length > 20) score += 0.05;
+      return {
+        fields,
+        documentType: isMemo ? 'บันทึกข้อความ' : 'หนังสือราชการ',
+        confidence: Math.min(0.96, Number(score.toFixed(2))),
+      };
+    }
+
+    // --- Direct Gemini API Extraction (Images + Multi-page PDFs) ---
+    async function extractWithGemini(base64Data, mimeType, columns) {
+      const apiKey = state.config.geminiApiKey.trim();
+      const model = state.config.geminiModel || 'gemini-2.5-flash';
+      const props = {};
+      const req = [];
+      columns.forEach((c) => {
+        props[c.key] = { type: 'STRING', description: c.label };
+        req.push(c.key);
+      });
+
+      const prompt = `คุณคือผู้เชี่ยวชาญด้านงานสารบรรณและเอกสารราชการภาษาไทย
+อ่านเอกสารสแกน (รูปภาพหรือ PDF ทุกหน้า) แล้วแยกข้อมูลลงคอลัมน์ JSON ดังนี้:
+${columns.map((c, i) => `${i + 1}. ${c.key} (${c.label})`).join('\n')}
+แนวทาง: คงข้อความภาษาไทยและเลขที่หนังสือให้ตรงต้นฉบับ สิ่งที่แนบมาด้วยให้รวมถึงสิ่งที่ส่งมาด้วย เนื้อหาบทความให้รวมทุกหน้าอย่างครบถ้วน อื่นๆ ให้ใส่ชั้นความเร็ว เรียน(ผู้รับ) ผู้ลงนาม ตำแหน่ง เบอร์ติดต่อ หากไม่พบคอลัมน์ใดให้ส่ง ""`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: base64Data } },
+            ],
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                document_type: { type: 'STRING' },
+                confidence: { type: 'NUMBER' },
+                raw_text: { type: 'STRING' },
+                fields: { type: 'OBJECT', properties: props, required: req },
+              },
+              required: ['document_type', 'confidence', 'raw_text', 'fields'],
+            },
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        throw new Error(`Gemini API HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
+      }
+      const data = await res.json();
+      const jsonStr = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!jsonStr) throw new Error('Gemini ไม่ได้ส่งข้อมูลกลับมา');
+      const parsed = JSON.parse(jsonStr);
+      return {
+        engine: `Gemini AI (${model})`,
+        documentType: parsed.document_type || 'เอกสารสแกน',
+        confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.94,
+        rawText: parsed.raw_text || '',
+        fields: parsed.fields || {},
+      };
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+        r.readAsDataURL(file);
+      });
+    }
+
+    // --- Render Sample Document SVG Paper Preview ---
+    function createSamplePreviewDataUrl(type) {
+      const isMemo = type === 'memo';
+      const title = isMemo ? 'บันทึกข้อความ' : 'หนังสือราชการภายนอก (ด่วนมาก)';
+      const lines = (SAMPLES[type].rawText || '').split('\n').slice(0, 14);
+      const textSvg = lines.map((line, i) =>
+        `<text x="36" y="${108 + i * 28}" font-size="13" fill="#1e293b">${esc(line.slice(0, 74))}</text>`
+      ).join('');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="540" viewBox="0 0 600 540">
+        <rect width="600" height="540" rx="8" fill="#fdfcf8" stroke="#d6d0c4" stroke-width="2"/>
+        <rect x="24" y="24" width="552" height="44" rx="6" fill="#183459"/>
+        <text x="300" y="51" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">${esc(title)}</text>
+        ${textSvg}
+        <text x="300" y="516" text-anchor="middle" font-size="12" fill="#64748b">เอกสารตัวอย่างสำหรับทดสอบ Saraban AI</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    // --- Handle File Uploads ---
+    async function processUploadedFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const id = 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const dataUrl = await readFileAsDataUrl(file);
+        const base64 = String(dataUrl).split(',')[1] || '';
+        const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/png');
+        const blobUrl = URL.createObjectURL(file);
+
+        const item = {
+          id,
+          status: 'loading',
+          fileName: file.name,
+          mimeType,
+          dataUrl,
+          base64,
+          blobUrl,
+          documentLink: '',
+          engine: '',
+          documentType: '',
+          confidence: null,
+          rawText: '',
+          fields: {},
+        };
+
+        state.queue.push(item);
+        if (!state.selectedId) state.selectedId = id;
+        renderQueueAndWorkbench();
+
+        await runExtractionOnItem(item);
+      }
+      document.getElementById('fileInput').value = '';
+    }
+
+    async function runExtractionOnItem(item) {
+      item.status = 'loading';
+      renderQueueAndWorkbench();
+
+      const hasKey = Boolean(state.config.geminiApiKey && state.config.geminiApiKey.trim());
+
+      if (hasKey && item.base64) {
+        try {
+          const result = await extractWithGemini(item.base64, item.mimeType, state.config.columns);
+          item.engine = result.engine;
+          item.documentType = result.documentType;
+          item.confidence = result.confidence;
+          item.rawText = result.rawText;
+          item.fields = result.fields;
+          item.status = 'pending';
+          showToast(`Gemini AI แยกข้อมูล "${item.fileName}" สำเร็จ`, 'success');
+          renderQueueAndWorkbench();
+          return;
+        } catch (err) {
+          showToast(`เรียก Gemini API ไม่สำเร็จ (${err.message}) — เปิดแบบฟอร์มให้ตรวจกรอก/วางข้อความแทน`, 'warning');
+        }
+      }
+
+      // If item has rawText (sample or pasted), run local Thai official parser
+      if (item.rawText && item.rawText.trim()) {
+        const parsed = parseThaiOfficialText(item.rawText, state.config.columns);
+        item.engine = 'Thai Official Parser (ออฟไลน์)';
+        item.documentType = parsed.documentType;
+        item.confidence = parsed.confidence;
+        item.fields = parsed.fields;
+        item.status = 'pending';
+        renderQueueAndWorkbench();
+        return;
+      }
+
+      // Uploaded file without Gemini API key configured: prepare editable fields ready for review or Gemini key
+      const emptyFields = {};
+      state.config.columns.forEach((c) => { emptyFields[c.key] = ''; });
+      item.fields = emptyFields;
+      item.engine = 'รอใส่ Gemini API Key (หรือกรอกเทียบภาพต้นฉบับ)';
+      item.documentType = item.mimeType === 'application/pdf' ? 'ไฟล์ PDF' : 'ไฟล์ภาพสแกน';
+      item.confidence = null;
+      item.status = 'pending';
+      showToast('โหลดไฟล์สำเร็จ! ใส่ Gemini API Key ในเมนู "ตั้งค่า" เพื่อให้ AI อ่านอัตโนมัติ หรือพิมพ์ตรวจเทียบภาพได้เลย', 'info');
+      renderQueueAndWorkbench();
+    }
+
+    function loadSampleDocument(type) {
+      const sample = SAMPLES[type];
+      const id = 'sample_' + Date.now();
+      const parsed = parseThaiOfficialText(sample.rawText, state.config.columns);
+      const item = {
+        id,
+        status: 'pending',
+        fileName: sample.fileName,
+        mimeType: sample.mimeType,
+        dataUrl: createSamplePreviewDataUrl(type),
+        base64: '',
+        blobUrl: sample.documentLink,
+        documentLink: sample.documentLink,
+        engine: 'Thai Official Parser (ตัวอย่างพร้อมทดสอบ)',
+        documentType: parsed.documentType,
+        confidence: parsed.confidence,
+        rawText: sample.rawText,
+        fields: parsed.fields,
+      };
+      state.queue.push(item);
+      state.selectedId = id;
+      state.zoom = 1;
+      state.showRaw = false;
+      renderQueueAndWorkbench();
+      showToast(`แยกข้อมูลครบ 8 คอลัมน์ + ลิงก์เอกสารจาก "${sample.fileName}" แล้ว`, 'success');
+    }
+
+    // --- Save to Local Archive + Optional Google Apps Script (Drive + Sheets) ---
+    async function saveItems(itemsToSave) {
+      if (!itemsToSave.length) return;
+      const saveBtn = document.getElementById('saveCurrentBtn');
+      const saveAllBtn = document.getElementById('saveAllBtn');
+      saveBtn.disabled = true;
+      saveAllBtn.disabled = true;
+
+      const nowStr = formatThaiNow();
+      let syncedCloudCount = 0;
+
+      for (const item of itemsToSave) {
+        let finalLink = (item.documentLink || '').trim();
+
+        // If user configured Google Apps Script Web App URL, upload file to Drive & append row to Google Sheet
+        if (state.config.webhookUrl && state.config.webhookUrl.trim()) {
+          try {
+            const payload = {
+              spreadsheetId: state.config.spreadsheetId,
+              sheetTab: state.config.sheetTab,
+              driveFolderId: state.config.driveFolderId,
+              fileName: item.fileName,
+              mimeType: item.mimeType,
+              fileBase64: item.base64 || '',
+              existingLink: finalLink,
+              savedAt: nowStr,
+              workStatus: DEFAULT_STATUS,
+              headers: getAllHeaders(),
+              rowFields: state.config.columns.map((c) => (item.fields?.[c.key] || '').trim()),
+            };
+            const resp = await fetch(state.config.webhookUrl.trim(), {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(payload),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (data.ok) {
+              if (data.fileUrl) finalLink = data.fileUrl;
+              syncedCloudCount += 1;
+            }
+          } catch (err) {
+            showToast(`ซิงก์ไป Apps Script ไม่สำเร็จ (${err.message}) — บันทึกในทะเบียนแอปให้แล้ว`, 'warning');
+          }
+        }
+
+        if (!finalLink && item.blobUrl) {
+          finalLink = item.blobUrl;
+        }
+        item.documentLink = finalLink;
+        item.status = 'saved';
+
+        const rec = { id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) };
+        state.config.columns.forEach((c) => {
+          rec[c.label] = (item.fields?.[c.key] || '').trim();
+        });
+        rec['ชื่อไฟล์ต้นฉบับ'] = item.fileName || '';
+        rec['วันเวลาบันทึก'] = nowStr;
+        rec['ลิงก์เอกสาร'] = finalLink;
+        rec['สถานะการดำเนินงาน'] = DEFAULT_STATUS;
+
+        state.records.push(rec);
+      }
+
+      persistRecords();
+      renderQueueAndWorkbench();
+      renderArchive();
+
+      if (syncedCloudCount > 0) {
+        showToast(`บันทึก ${itemsToSave.length} รายการ และซิงก์ขึ้น Google Drive + Google Sheets สำเร็จ!`, 'success');
+      } else {
+        showToast(`บันทึก ${itemsToSave.length} รายการลงทะเบียนแล้ว (กด "คัดลอกแถววางใน Sheet" หรือตั้งค่า Apps Script เพื่อซิงก์อัตโนมัติ)`, 'success');
+      }
+    }
+
+    // --- Rendering ---
+    function updateHeaderStatus() {
+      const hasGemini = Boolean(state.config.geminiApiKey && state.config.geminiApiKey.trim());
+      const hasWebhook = Boolean(state.config.webhookUrl && state.config.webhookUrl.trim());
+      const dot = document.getElementById('engineDot');
+      const label = document.getElementById('engineStatusLabel');
+
+      if (hasGemini) {
+        dot.className = 'w-2 h-2 rounded-full bg-[var(--success)]';
+        label.textContent = `Gemini AI (${state.config.geminiModel})` + (hasWebhook ? ' · ซิงก์ Sheet อัตโนมัติ' : '');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-[var(--warning)]';
+        label.textContent = 'ตัวแยกข้อความไทย (ออฟไลน์)' + (hasWebhook ? ' · ซิงก์ Sheet อัตโนมัติ' : '');
+      }
+
+      const sheetUrl = `https://docs.google.com/spreadsheets/d/${state.config.spreadsheetId}/edit`;
+      const driveUrl = `https://drive.google.com/drive/folders/${state.config.driveFolderId}`;
+      ['headerSheetLink', 'inlineSheetLink', 'syncSheetBtn'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.href = sheetUrl;
+      });
+      ['headerDriveLink', 'syncDriveBtn'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.href = driveUrl;
+      });
+      renderGasCode();
+    }
+
+    function renderQueueAndWorkbench() {
+      const count = state.queue.length;
+      document.getElementById('queueBadge').textContent = String(count);
+      const hasItems = count > 0;
+      document.getElementById('queueCard').classList.toggle('hidden', !hasItems);
+      document.getElementById('workbench').classList.toggle('hidden', !hasItems);
+      document.getElementById('emptyGuide').classList.toggle('hidden', hasItems);
+
+      if (!hasItems) return;
+
+      const pendingCount = state.queue.filter((q) => q.status === 'pending').length;
+      const savedCount = state.queue.filter((q) => q.status === 'saved').length;
+      document.getElementById('queueSummary').textContent = `เอกสารในคิว ${count} รายการ (รอตรวจสอบ ${pendingCount} · บันทึกแล้ว ${savedCount})`;
+      const saveAllBtn = document.getElementById('saveAllBtn');
+      saveAllBtn.disabled = pendingCount === 0;
+      saveAllBtn.textContent = pendingCount > 0 ? `บันทึกทั้งหมด (${pendingCount}) ลงทะเบียน` : 'บันทึกครบทุกรายการแล้ว';
+
+      const listEl = document.getElementById('queueList');
+      listEl.innerHTML = state.queue.map((item) => {
+        const sel = item.id === state.selectedId;
+        const badgeText = item.status === 'loading' ? 'กำลังวิเคราะห์...' : item.status === 'saved' ? 'บันทึกแล้ว' : 'รอตรวจสอบ';
+        const badgeCls = item.status === 'saved'
+          ? 'text-[var(--success)]'
+          : item.status === 'loading'
+            ? 'text-[var(--primary)]'
+            : 'text-[var(--warning)]';
+        return `
+          <button type="button" data-qid="${esc(item.id)}" class="queue-item text-left shrink-0 min-w-[200px] max-w-[260px] px-3 py-2 rounded-lg border transition cursor-pointer ${sel ? 'border-[var(--primary)] bg-[var(--secondary)]' : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]/50'}">
+            <div class="text-xs font-semibold truncate">${esc(item.fileName)}</div>
+            <div class="text-xs mt-0.5 ${badgeCls} font-medium">${badgeText}</div>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.queue-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedId = btn.getAttribute('data-qid');
+          state.zoom = 1;
+          state.showRaw = false;
+          renderQueueAndWorkbench();
+        });
+      });
+
+      renderInspector();
+    }
+
+    function renderInspector() {
+      const item = state.queue.find((q) => q.id === state.selectedId);
+      if (!item) return;
+
+      document.getElementById('previewTitle').textContent = item.fileName || 'ตัวอย่างเอกสาร';
+      const badge = document.getElementById('itemStatusBadge');
+      if (item.status === 'loading') {
+        badge.textContent = 'กำลังวิเคราะห์...';
+      } else if (item.status === 'saved') {
+        badge.textContent = 'บันทึกแล้ว';
+      } else {
+        badge.textContent = 'รอตรวจสอบและบันทึก';
+      }
+
+      const driveLinkEl = document.getElementById('savedItemDriveLink');
+      if (item.documentLink && /^https?:\/\//i.test(item.documentLink)) {
+        driveLinkEl.href = item.documentLink;
+        driveLinkEl.classList.remove('hidden');
+      } else {
+        driveLinkEl.classList.add('hidden');
+      }
+
+      // Preview visual vs raw text
+      const visualEl = document.getElementById('viewerVisual');
+      const rawEl = document.getElementById('viewerRaw');
+      document.getElementById('toggleRawBtn').textContent = state.showRaw ? 'ดูภาพเอกสาร' : 'ข้อความดิบ';
+      visualEl.classList.toggle('hidden', state.showRaw);
+      rawEl.classList.toggle('hidden', !state.showRaw);
+      rawEl.textContent = item.rawText || '(ยังไม่มีข้อความดิบ — อัปโหลดไฟล์พร้อม Gemini API Key หรือใช้โหมดวางข้อความ OCR)';
+
+      if (!state.showRaw) {
+        if (item.mimeType === 'application/pdf' && item.dataUrl && item.dataUrl.startsWith('data:application/pdf')) {
+          visualEl.innerHTML = `<iframe src="${item.blobUrl || item.dataUrl}" title="ตัวอย่างไฟล์ PDF" class="w-full h-[580px] rounded-md border border-[var(--border)] bg-white"></iframe>`;
+        } else if (item.dataUrl) {
+          visualEl.innerHTML = `<img src="${item.dataUrl}" alt="ภาพเอกสารสแกน" class="max-w-full h-auto rounded-md shadow border border-[var(--border)] bg-white" />`;
+        } else {
+          visualEl.innerHTML = `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">ไม่มีภาพตัวอย่าง (เอกสารจากการวางข้อความ)</div>`;
+        }
+        visualEl.style.transform = `scale(${state.zoom})`;
+        document.getElementById('zoomResetBtn').textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      // Form pane
+      document.getElementById('extractEngineInfo').textContent = `เครื่องมือ: ${item.engine || '-'} · ${item.documentType || 'เอกสารทั่วไป'}`;
+      document.getElementById('extractConfInfo').textContent = typeof item.confidence === 'number' ? `ความมั่นใจ: ${Math.round(item.confidence * 100)}%` : '';
+
+      const form = document.getElementById('extractForm');
+      if (item.status === 'loading') {
+        form.innerHTML = `<div class="sm:col-span-2 py-12 text-center text-xs text-[var(--muted-foreground)] flex flex-col items-center gap-3">
+          <div class="w-6 h-6 border-2 border-[var(--primary)] border-r-transparent rounded-full spin-anim"></div>
+          <span>กำลังวิเคราะห์เอกสารด้วย AI โปรดรอสักครู่...</span>
+        </div>`;
+        document.getElementById('saveCurrentBtn').disabled = true;
+        return;
+      }
+
+      const fieldsHtml = state.config.columns.map((col) => {
+        const val = item.fields?.[col.key] ?? '';
+        const span = col.multiline || col.key === 'subject' || col.key === 'body' ? 'sm:col-span-2' : '';
+        const rows = col.key === 'body' ? 5 : 2;
+        const inputHtml = col.multiline
+          ? `<textarea data-fkey="${esc(col.key)}" rows="${rows}" placeholder="ระบุ${esc(col.label)}..." class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] leading-relaxed">${esc(val)}</textarea>`
+          : `<input type="text" data-fkey="${esc(col.key)}" value="${esc(val)}" placeholder="ระบุ${esc(col.label)}..." class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />`;
+        return `<div class="${span} space-y-1">
+          <label class="block text-xs font-semibold">${esc(col.label)}</label>
+          ${inputHtml}
+        </div>`;
+      }).join('');
+
+      const linkFieldHtml = `
+        <div class="sm:col-span-2 space-y-1 pt-2 border-t border-[var(--border)]">
+          <label class="flex items-center justify-between text-xs font-semibold">
+            <span>ลิงก์เอกสาร (คอลัมน์สุดท้าย)</span>
+            <span class="font-normal text-[var(--muted-foreground)]">จะอัปเดตเป็นลิงก์ Google Drive อัตโนมัติเมื่อเชื่อม Apps Script</span>
+          </label>
+          <input type="url" id="fieldDocumentLink" value="${esc(item.documentLink || '')}" placeholder="https://drive.google.com/file/d/... (หรือวางลิงก์ไฟล์เอกสาร)" class="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+      `;
+
+      form.innerHTML = fieldsHtml + linkFieldHtml;
+
+      form.querySelectorAll('[data-fkey]').forEach((el) => {
+        el.addEventListener('input', () => {
+          const k = el.getAttribute('data-fkey');
+          if (!item.fields) item.fields = {};
+          item.fields[k] = el.value;
+          if (item.status === 'saved') { item.status = 'pending'; renderQueueAndWorkbench(); }
+        });
+      });
+
+      const linkInput = document.getElementById('fieldDocumentLink');
+      if (linkInput) {
+        linkInput.addEventListener('input', () => {
+          item.documentLink = linkInput.value.trim();
+        });
+      }
+
+      const saveBtn = document.getElementById('saveCurrentBtn');
+      saveBtn.disabled = false;
+      saveBtn.textContent = item.status === 'saved' ? 'บันทึกซ้ำลงทะเบียน' : 'บันทึกลงทะเบียน & Google Sheets';
+    }
+
+    function renderArchive() {
+      const allHeaders = getAllHeaders();
+      const visibleHeaders = getVisibleArchiveHeaders();
+      const q = (document.getElementById('archiveSearch').value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('archiveStatusFilter')?.value || '';
+      document.getElementById('archiveBadge').textContent = String(state.records.length);
+      const mBadge = document.getElementById('mArchiveBadge');
+      if (mBadge) mBadge.textContent = String(state.records.length);
+
+      const filtered = state.records.filter((r) => {
+        const st = r['สถานะการดำเนินงาน'] || DEFAULT_STATUS;
+        if (statusFilter && st !== statusFilter) return false;
+        if (!q) return true;
+        return allHeaders.some((h) => String(r[h] || '').toLowerCase().includes(q));
+      });
+
+      document.getElementById('archiveThead').innerHTML = `<tr>
+        <th class="px-3 py-2.5 text-xs font-semibold whitespace-nowrap">#</th>
+        ${visibleHeaders.map((h) => `<th class="px-3 py-2.5 text-xs font-semibold whitespace-nowrap">${esc(h)}</th>`).join('')}
+      </tr>`;
+
+      const tbody = document.getElementById('archiveTbody');
+      const mobileCards = document.getElementById('archiveMobileCards');
+      const emptyEl = document.getElementById('archiveEmpty');
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        if (mobileCards) mobileCards.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      const display = [...filtered].reverse();
+      tbody.innerHTML = display.map((row, i) => {
+        const tds = visibleHeaders.map((h) => {
+          const val = String(row[h] || '').trim();
+          if (h === 'สถานะการดำเนินงาน') {
+            return `<td class="px-3 py-2.5 whitespace-nowrap">${buildStatusDropdownHtml(val, row.id)}</td>`;
+          }
+          if (h === 'ลิงก์เอกสาร' || /^https?:\/\//i.test(val) || /^blob:/i.test(val)) {
+            if (!val) return `<td class="px-3 py-2.5 text-xs text-[var(--muted-foreground)] whitespace-nowrap">-</td>`;
+            return `<td class="px-3 py-2.5 whitespace-nowrap">
+              <a href="${esc(val)}" target="_blank" rel="noopener noreferrer" class="arc-link inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--link)] border border-[var(--border)] hover:underline">เปิดเอกสาร ↗</a>
+            </td>`;
+          }
+          return `<td class="px-3 py-2.5 align-top max-w-[210px]"><div class="line-clamp-3 text-xs leading-relaxed whitespace-pre-wrap">${esc(val || '-')}</div></td>`;
+        }).join('');
+        return `<tr data-rid="${esc(row.id)}" class="hover:bg-[var(--content)] cursor-pointer transition">
+          <td class="px-3 py-2.5 text-xs text-[var(--muted-foreground)] align-top">${display.length - i}</td>
+          ${tds}
+        </tr>`;
+      }).join('');
+
+      if (mobileCards) {
+        mobileCards.innerHTML = display.map((row, i) => {
+          const num = display.length - i;
+          const title = row['เรื่อง'] || row['ชื่อไฟล์ต้นฉบับ'] || 'เอกสารไม่ระบุเรื่อง';
+          const agency = row['หน่วยงาน'] || '-';
+          const docNo = row['เลขที่หนังสือ'] || '-';
+          const docDate = row['ลงวันที่'] || '-';
+          const body = row['เนื้อหาบทความ'] || '';
+          const savedAt = row['วันเวลาบันทึก'] || '';
+          const docLink = String(row['ลิงก์เอกสาร'] || '').trim();
+          const hasLink = /^https?:\/\//i.test(docLink) || /^blob:/i.test(docLink);
+          const statusVal = row['สถานะการดำเนินงาน'] || DEFAULT_STATUS;
+          const selectHtml = `<select data-status-rid="${esc(row.id)}" aria-label="สถานะการดำเนินงาน" class="arc-status-select w-full px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)] cursor-pointer">
+            ${STATUS_OPTIONS.map((opt) => `<option value="${esc(opt)}" ${opt === statusVal ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+          </select>`;
+          return `<article data-rid="${esc(row.id)}" class="m-doc-card bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2 cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-semibold leading-snug">${esc(title)}</h3>
+              <span class="px-2 py-0.5 rounded-full text-xs bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">#${num}</span>
+            </div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted-foreground)]">
+              <span><strong>หน่วยงาน:</strong> ${esc(agency)}</span>
+              <span><strong>เลขที่:</strong> ${esc(docNo)}</span>
+              <span><strong>วันที่:</strong> ${esc(docDate)}</span>
+            </div>
+            ${body ? `<div class="line-clamp-2 text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(body)}</div>` : ''}
+            <div class="pt-2 border-t border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs text-[var(--muted-foreground)]">บันทึก: ${esc(savedAt || '-')}</span>
+                ${hasLink ? `<a href="${esc(docLink)}" target="_blank" rel="noopener noreferrer" class="arc-link inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--link)] border border-[var(--border)]">เปิดเอกสาร ↗</a>` : ''}
+              </div>
+              ${selectHtml}
+            </div>
+          </article>`;
+        }).join('');
+
+        mobileCards.querySelectorAll('.arc-link').forEach((a) => a.addEventListener('click', (e) => e.stopPropagation()));
+        mobileCards.querySelectorAll('.arc-status-select').forEach((sel) => {
+          sel.addEventListener('click', (e) => e.stopPropagation());
+          sel.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const rid = sel.getAttribute('data-status-rid');
+            const rec = state.records.find((r) => r.id === rid);
+            if (rec) {
+              rec['สถานะการดำเนินงาน'] = sel.value;
+              persistRecords();
+              showToast(`เปลี่ยนสถานะเป็น "${sel.value}" เรียบร้อยแล้ว`, 'success');
+              renderArchive();
+            }
+          });
+        });
+        mobileCards.querySelectorAll('.m-doc-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            const rid = card.getAttribute('data-rid');
+            const rec = state.records.find((r) => r.id === rid);
+            if (rec) openDetailModal(rec);
+          });
+        });
+      }
+
+      tbody.querySelectorAll('.arc-link').forEach((a) => a.addEventListener('click', (e) => e.stopPropagation()));
+      tbody.querySelectorAll('.arc-status-select').forEach((sel) => {
+        sel.addEventListener('click', (e) => e.stopPropagation());
+        sel.addEventListener('change', (e) => {
+          e.stopPropagation();
+          const rid = sel.getAttribute('data-status-rid');
+          const rec = state.records.find((r) => r.id === rid);
+          if (rec) {
+            rec['สถานะการดำเนินงาน'] = sel.value;
+            persistRecords();
+            showToast(`เปลี่ยนสถานะเป็น "${sel.value}" เรียบร้อยแล้ว`, 'success');
+            renderArchive();
+          }
+        });
+      });
+      tbody.querySelectorAll('tr').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          const rid = tr.getAttribute('data-rid');
+          const rec = state.records.find((r) => r.id === rid);
+          if (rec) openDetailModal(rec);
+        });
+      });
+    }
+
+    // --- Export CSV (UTF-8 BOM) & Excel (.xls SpreadsheetML) ---
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportCsv() {
+      const headers = getAllHeaders();
+      const rows = [headers, ...state.records.map((r) => headers.map((h) => r[h] || ''))];
+      const csv = '\uFEFF' + rows.map((row) =>
+        row.map((cell) => {
+          const s = String(cell ?? '');
+          return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        }).join(',')
+      ).join('\r\n');
+      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `saraban-archive-${new Date().toISOString().slice(0, 10)}.csv`);
+      showToast('ส่งออกไฟล์ CSV (รองรับภาษาไทยใน Excel) เรียบร้อยแล้ว', 'success');
+    }
+
+    function exportExcel() {
+      const headers = getAllHeaders();
+      const escXml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const headerCells = headers.map((h) => `<Cell ss:StyleID="hdr"><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('');
+      const dataRows = state.records.map((r) => {
+        const cells = headers.map((h) => {
+          const v = String(r[h] || '');
+          const isUrl = /^https?:\/\//i.test(v);
+          const hrefAttr = isUrl ? ` ss:HRef="${escXml(v)}"` : '';
+          return `<Cell${hrefAttr}><Data ss:Type="String">${escXml(v)}</Data></Cell>`;
+        }).join('');
+        return `<Row>${cells}</Row>`;
+      }).join('');
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="hdr">
+      <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#183459" ss:Pattern="Solid"/>
+    </Style>
+  </Styles>
+  <Worksheet ss:Name="${escXml(state.config.sheetTab || 'ทะเบียนเอกสาร')}">
+    <Table>
+      <Row>${headerCells}</Row>
+      ${dataRows}
+    </Table>
+  </Worksheet>
+</Workbook>`;
+      downloadBlob(new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' }), `saraban-archive-${new Date().toISOString().slice(0, 10)}.xls`);
+      showToast('ส่งออกไฟล์ Excel (.xls) พร้อมลิงก์เอกสารและสถานะเรียบร้อยแล้ว', 'success');
+    }
+
+    async function copyTsvRows(rows) {
+      const headers = getAllHeaders();
+      const text = rows.map((r) =>
+        headers.map((h) => String(r[h] || '').replace(/\t|\r?\n/g, ' ')).join('\t')
+      ).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`คัดลอก ${rows.length} แถวแล้ว — กด Ctrl+V วางลง Google Sheet ได้ทันที`, 'success');
+      } catch {
+        showToast('เบราว์เซอร์ไม่อนุญาตให้เข้าถึงคลิปบอร์ด กรุณาใช้ปุ่มส่งออก CSV/Excel แทน', 'warning');
+      }
+    }
+
+    // --- Apps Script Generator ---
+    function renderGasCode() {
+      const code = `function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.openById(data.spreadsheetId || "${state.config.spreadsheetId}");
+  var sheet = ss.getSheetByName(data.sheetTab || "${state.config.sheetTab}") || ss.getSheets()[0];
+
+  var fileUrl = data.existingLink || "";
+  if (!fileUrl && data.fileBase64) {
+    var folder = DriveApp.getFolderById(data.driveFolderId || "${state.config.driveFolderId}");
+    var bytes = Utilities.base64Decode(data.fileBase64);
+    var blob = Utilities.newBlob(bytes, data.mimeType || "application/octet-stream", data.fileName || "document");
+    var file = folder.createFile(blob);
+    fileUrl = file.getUrl();
+  }
+
+  if (sheet.getLastRow() === 0 && data.headers) {
+    sheet.appendRow(data.headers);
+  }
+  var workStatus = data.workStatus || "รับเรื่องแล้ว";
+  var row = (data.rowFields || []).concat([data.fileName || "", data.savedAt || "", fileUrl, workStatus]);
+  sheet.appendRow(row);
+
+  return ContentService
+    .createTextOutput(JSON.stringify({ ok: true, fileUrl: fileUrl, workStatus: workStatus }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+      document.getElementById('gasCodeBlock').textContent = code;
+    }
+
+    // --- Modals & Drawer ---
+    function closeAllOverlays() {
+      document.getElementById('backdrop').classList.add('hidden');
+      const drawer = document.getElementById('settingsDrawer');
+      drawer.classList.add('hidden');
+      drawer.setAttribute('aria-hidden', 'true');
+      document.getElementById('pasteModal').classList.add('hidden');
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    function openSettings() {
+      document.getElementById('cfgGeminiKey').value = state.config.geminiApiKey || '';
+      document.getElementById('cfgGeminiModel').value = state.config.geminiModel || 'gemini-2.5-flash';
+      document.getElementById('cfgSheetId').value = state.config.spreadsheetId || '';
+      document.getElementById('cfgSheetTab').value = state.config.sheetTab || 'ทะเบียนเอกสาร';
+      document.getElementById('cfgDriveFolderId').value = state.config.driveFolderId || '';
+      document.getElementById('cfgWebhookUrl').value = state.config.webhookUrl || '';
+      state.editingCols = state.config.columns.map((c) => ({ ...c }));
+      renderColEditor();
+      document.getElementById('backdrop').classList.remove('hidden');
+      const drawer = document.getElementById('settingsDrawer');
+      drawer.classList.remove('hidden');
+      drawer.removeAttribute('aria-hidden');
+    }
+
+    function renderColEditor() {
+      const list = document.getElementById('colEditorList');
+      list.innerHTML = state.editingCols.map((c, idx) => `
+        <div class="flex items-center gap-2" data-cidx="${idx}">
+          <input type="text" value="${esc(c.label)}" class="col-lbl flex-1 px-2.5 py-1.5 rounded-md text-xs bg-[var(--background)] border border-[var(--border)]" />
+          <label class="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] whitespace-nowrap">
+            <input type="checkbox" class="col-mul" ${c.multiline ? 'checked' : ''} /> หลายบรรทัด
+          </label>
+          <button type="button" class="col-rm px-2 py-1 rounded text-xs hover:bg-[var(--secondary)] cursor-pointer" ${state.editingCols.length <= 1 ? 'disabled' : ''}>&times;</button>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-cidx]').forEach((row) => {
+        const idx = Number(row.getAttribute('data-cidx'));
+        row.querySelector('.col-lbl').addEventListener('input', (e) => { state.editingCols[idx].label = e.target.value; });
+        row.querySelector('.col-mul').addEventListener('change', (e) => { state.editingCols[idx].multiline = e.target.checked; });
+        row.querySelector('.col-rm').addEventListener('click', () => { state.editingCols.splice(idx, 1); renderColEditor(); });
+      });
+    }
+
+    function openDetailModal(rec) {
+      state.detailRecordId = rec.id;
+      document.getElementById('detailTitle').textContent = rec['เรื่อง'] || rec['เลขที่หนังสือ'] || 'รายละเอียดเอกสาร';
+      const headers = getVisibleArchiveHeaders();
+      document.getElementById('detailBody').innerHTML = headers.map((h) => {
+        const v = String(rec[h] || '').trim();
+        let valHtml;
+        if (h === 'สถานะการดำเนินงาน') {
+          valHtml = buildStatusDropdownHtml(v, rec.id);
+        } else if (h === 'ลิงก์เอกสาร' && (/^https?:\/\//i.test(v) || /^blob:/i.test(v))) {
+          valHtml = `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--link)] border border-[var(--border)] hover:underline">เปิดไฟล์เอกสารต้นฉบับ ↗</a><div class="text-xs text-[var(--muted-foreground)] mt-1 break-all">${esc(v)}</div>`;
+        } else {
+          valHtml = `<div class="text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">${esc(v || '-')}</div>`;
+        }
+        return `<div class="pb-2.5 border-b border-[var(--border)] last:border-b-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-0.5">${esc(h)}</div>
+          ${valHtml}
+        </div>`;
+      }).join('');
+
+      const modalSel = document.getElementById('detailBody').querySelector('.arc-status-select');
+      if (modalSel) {
+        modalSel.addEventListener('change', () => {
+          rec['สถานะการดำเนินงาน'] = modalSel.value;
+          persistRecords();
+          renderArchive();
+          showToast(`เปลี่ยนสถานะเป็น "${modalSel.value}" เรียบร้อยแล้ว`, 'success');
+        });
+      }
+
+      document.getElementById('backdrop').classList.remove('hidden');
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      const map = { scan: 'panelScan', archive: 'panelArchive', sync: 'panelSync' };
+      Object.entries(map).forEach(([k, pid]) => {
+        document.getElementById(pid).classList.toggle('hidden', k !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-tab') === tab;
+        btn.classList.toggle('text-[var(--primary)]', active);
+        btn.classList.toggle('border-[var(--primary)]', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+        btn.classList.toggle('border-transparent', !active);
+      });
+      const mScan = document.getElementById('mNavScan');
+      const mArc = document.getElementById('mNavArchive');
+      if (mScan && mArc) {
+        const isScan = tab === 'scan';
+        const isArc = tab === 'archive';
+        mScan.classList.toggle('text-[var(--primary)]', isScan);
+        mScan.classList.toggle('bg-[var(--secondary)]', isScan);
+        mScan.classList.toggle('font-semibold', isScan);
+        mScan.classList.toggle('text-[var(--muted-foreground)]', !isScan);
+        mArc.classList.toggle('text-[var(--primary)]', isArc);
+        mArc.classList.toggle('bg-[var(--secondary)]', isArc);
+        mArc.classList.toggle('font-semibold', isArc);
+        mArc.classList.toggle('text-[var(--muted-foreground)]', !isArc);
+      }
+      if (tab === 'archive') renderArchive();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // --- Event Binding ---
+    function bindEvents() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+
+      document.getElementById('mNavScan')?.addEventListener('click', () => switchTab('scan'));
+      document.getElementById('mNavArchive')?.addEventListener('click', () => switchTab('archive'));
+      document.getElementById('mNavSettings')?.addEventListener('click', openSettings);
+      document.getElementById('mNavCamera')?.addEventListener('click', () => {
+        switchTab('scan');
+        document.getElementById('cameraInput')?.click();
+      });
+
+      document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+      document.getElementById('engineStatusBtn').addEventListener('click', openSettings);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeAllOverlays);
+      document.getElementById('cancelSettingsBtn').addEventListener('click', closeAllOverlays);
+      document.getElementById('backdrop').addEventListener('click', closeAllOverlays);
+
+      document.getElementById('addColBtn').addEventListener('click', () => {
+        state.editingCols.push({ key: 'col_' + Date.now(), label: 'คอลัมน์ใหม่', multiline: false });
+        renderColEditor();
+      });
+      document.getElementById('resetColsBtn').addEventListener('click', () => {
+        state.editingCols = structuredClone(DEFAULT_COLUMNS);
+        renderColEditor();
+      });
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.config.geminiApiKey = document.getElementById('cfgGeminiKey').value.trim();
+        state.config.geminiModel = document.getElementById('cfgGeminiModel').value;
+        state.config.spreadsheetId = extractSpreadsheetId(document.getElementById('cfgSheetId').value) || DEFAULT_CONFIG.spreadsheetId;
+        state.config.sheetTab = document.getElementById('cfgSheetTab').value.trim() || 'ทะเบียนเอกสาร';
+        state.config.driveFolderId = extractDriveFolderId(document.getElementById('cfgDriveFolderId').value) || DEFAULT_CONFIG.driveFolderId;
+        state.config.webhookUrl = document.getElementById('cfgWebhookUrl').value.trim();
+        const validCols = state.editingCols.filter((c) => c.label.trim());
+        if (validCols.length) state.config.columns = validCols;
+        persistConfig();
+        updateHeaderStatus();
+        renderInspector();
+        renderArchive();
+        closeAllOverlays();
+        showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว', 'success');
+      });
+
+      // Upload & mobile camera
+      const fileInput = document.getElementById('fileInput');
+      const cameraInput = document.getElementById('cameraInput');
+      const dropzone = document.getElementById('dropzone');
+      document.getElementById('cameraScanBtn')?.addEventListener('click', (e) => { e.stopPropagation(); cameraInput?.click(); });
+      cameraInput?.addEventListener('change', (e) => { processUploadedFiles(e.target.files); cameraInput.value = ''; });
+      document.getElementById('pickFilesBtn').addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+      document.getElementById('addMoreBtn').addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+      fileInput.addEventListener('change', (e) => processUploadedFiles(e.target.files));
+      ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('border-[var(--primary)]'); }));
+      ['dragleave', 'drop'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('border-[var(--primary)]'); }));
+      dropzone.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) processUploadedFiles(e.dataTransfer.files); });
+
+      // Samples
+      document.getElementById('sampleLetterBtn').addEventListener('click', () => loadSampleDocument('letter'));
+      document.getElementById('sampleMemoBtn').addEventListener('click', () => loadSampleDocument('memo'));
+
+      // Paste OCR Modal
+      document.getElementById('openPasteModalBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.getElementById('pasteFileName').value = '';
+        document.getElementById('pasteDocLink').value = '';
+        document.getElementById('pasteRawText').value = '';
+        document.getElementById('backdrop').classList.remove('hidden');
+        document.getElementById('pasteModal').classList.remove('hidden');
+      });
+      document.getElementById('closePasteBtn').addEventListener('click', closeAllOverlays);
+      document.getElementById('cancelPasteBtn').addEventListener('click', closeAllOverlays);
+      document.getElementById('runPasteParseBtn').addEventListener('click', () => {
+        const raw = document.getElementById('pasteRawText').value.trim();
+        if (!raw) { showToast('กรุณาวางข้อความเอกสารก่อนครับ', 'warning'); return; }
+        const fileName = document.getElementById('pasteFileName').value.trim() || `เอกสาร_${new Date().toISOString().slice(0, 10)}.txt`;
+        const link = document.getElementById('pasteDocLink').value.trim();
+        const parsed = parseThaiOfficialText(raw, state.config.columns);
+        const id = 'paste_' + Date.now();
+        state.queue.push({
+          id,
+          status: 'pending',
+          fileName,
+          mimeType: 'text/plain',
+          dataUrl: '',
+          base64: '',
+          blobUrl: link,
+          documentLink: link,
+          engine: 'Thai Official Parser (แยกข้อความอัตโนมัติ)',
+          documentType: parsed.documentType,
+          confidence: parsed.confidence,
+          rawText: raw,
+          fields: parsed.fields,
+        });
+        state.selectedId = id;
+        state.showRaw = true;
+        closeAllOverlays();
+        renderQueueAndWorkbench();
+        showToast('แยกข้อมูลลงคอลัมน์เรียบร้อยแล้ว', 'success');
+      });
+
+      // Viewer Controls
+      document.getElementById('zoomInBtn').addEventListener('click', () => { state.zoom = Math.min(2.2, Number((state.zoom + 0.15).toFixed(2))); renderInspector(); });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => { state.zoom = Math.max(0.5, Number((state.zoom - 0.15).toFixed(2))); renderInspector(); });
+      document.getElementById('zoomResetBtn').addEventListener('click', () => { state.zoom = 1; renderInspector(); });
+      document.getElementById('toggleRawBtn').addEventListener('click', () => { state.showRaw = !state.showRaw; renderInspector(); });
+
+      // Workbench Actions
+      document.getElementById('reExtractBtn').addEventListener('click', () => {
+        const item = state.queue.find((q) => q.id === state.selectedId);
+        if (item) runExtractionOnItem(item);
+      });
+      document.getElementById('removeItemBtn').addEventListener('click', () => {
+        const idx = state.queue.findIndex((q) => q.id === state.selectedId);
+        if (idx >= 0) {
+          state.queue.splice(idx, 1);
+          state.selectedId = state.queue[Math.min(idx, state.queue.length - 1)]?.id || null;
+          renderQueueAndWorkbench();
+        }
+      });
+      document.getElementById('saveCurrentBtn').addEventListener('click', () => {
+        const item = state.queue.find((q) => q.id === state.selectedId);
+        if (item) saveItems([item]);
+      });
+      document.getElementById('saveAllBtn').addEventListener('click', () => {
+        saveItems(state.queue.filter((q) => q.status === 'pending'));
+      });
+      document.getElementById('copyTsvBtn').addEventListener('click', () => {
+        const item = state.queue.find((q) => q.id === state.selectedId);
+        if (!item) return;
+        const rowObj = {};
+        state.config.columns.forEach((c) => { rowObj[c.label] = item.fields?.[c.key] || ''; });
+        rowObj['ชื่อไฟล์ต้นฉบับ'] = item.fileName || '';
+        rowObj['วันเวลาบันทึก'] = formatThaiNow();
+        rowObj['ลิงก์เอกสาร'] = item.documentLink || '';
+        rowObj['สถานะการดำเนินงาน'] = DEFAULT_STATUS;
+        copyTsvRows([rowObj]);
+      });
+
+      // Archive Actions
+      document.getElementById('archiveSearch').addEventListener('input', renderArchive);
+      document.getElementById('archiveStatusFilter').addEventListener('change', renderArchive);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('exportExcelBtn').addEventListener('click', exportExcel);
+      document.getElementById('copyAllTsvBtn').addEventListener('click', () => copyTsvRows(state.records));
+
+      // Detail Modal
+      document.getElementById('closeDetailBtn').addEventListener('click', closeAllOverlays);
+      document.getElementById('deleteRecordBtn').addEventListener('click', () => {
+        state.records = state.records.filter((r) => r.id !== state.detailRecordId);
+        persistRecords();
+        closeAllOverlays();
+        renderArchive();
+        showToast('ลบรายการออกจากทะเบียนในเครื่องแล้ว', 'info');
+      });
+      document.getElementById('copySingleTsvBtn').addEventListener('click', () => {
+        const rec = state.records.find((r) => r.id === state.detailRecordId);
+        if (rec) copyTsvRows([rec]);
+      });
+
+      // Copy Apps Script
+      document.getElementById('copyGasBtn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(document.getElementById('gasCodeBlock').textContent);
+          showToast('คัดลอกโค้ด Google Apps Script แล้ว', 'success');
+        } catch {
+          showToast('คัดลอกไม่สำเร็จ กรุณาลากคลุมโค้ดเพื่อคัดลอกด้วยตนเอง', 'warning');
+        }
+      });
+    }
+
+    // Boot
+    bindEvents();
+    updateHeaderStatus();
+    renderQueueAndWorkbench();
+    renderArchive();
+  </script>
+</body>
+</html>
